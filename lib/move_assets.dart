@@ -4,39 +4,57 @@ import 'package:path/path.dart' as p;
 
 import 'package:sagapi_assets/globals.dart';
 
+typedef FileNameTransform = String Function(String name);
+
 class MoveData {
   final List<String> from;
   final List<String> to;
   final bool moveAsFolder;
+  final FileNameTransform? transformName;
 
-  const MoveData({required this.from, required this.to, this.moveAsFolder = false});
+  const MoveData({
+    required this.from,
+    required this.to,
+    this.moveAsFolder = false,
+    this.transformName,
+  });
 }
 
 void logMove(String path) {
   print('[move] moved $path');
 }
 
-void _moveAndDelete(MoveData data) {
-  Directory pathFrom = Directory(p.joinAll([Directory.current.path, tmpDir, ...data.from]));
-  if (pathFrom.existsSync()) {
-    Directory pathTo = Directory(p.joinAll([Directory.current.path, assetsDir, ...data.to]))
-      ..createSync(recursive: true);
+/// AVG scripts address sprites with names like `char_220_grani#5` and
+/// `avg_377_gdglow_1#1$1`. `#` is not URL friendly, so it is replaced with
+/// `_`; `$` and every other character are preserved.
+String normalizeAvgName(String name) => name.replaceAll('#', '_');
 
-    if (data.moveAsFolder) {
-      for (File file in pathFrom.listSync(recursive: true).whereType<File>()) {
-        File(
-          p.join(pathTo.path, p.relative(file.path, from: pathFrom.path)),
-        ).createSync(recursive: true);
-        file.copySync(p.join(pathTo.path, p.relative(file.path, from: pathFrom.path)));
-        file.deleteSync();
-        logMove(file.path);
-      }
-    } else {
-      for (File file in pathFrom.listSync(recursive: true).whereType<File>()) {
-        file.copySync(p.join(pathTo.path, file.path.split(p.separator).last));
-        file.deleteSync();
-        logMove(file.path);
-      }
+void _moveAndDelete(MoveData data) {
+  Directory pathFrom = Directory(
+    p.joinAll([Directory.current.path, tmpDir, ...data.from]),
+  );
+  if (pathFrom.existsSync()) {
+    Directory pathTo = Directory(
+      p.joinAll([Directory.current.path, assetsDir, ...data.to]),
+    )..createSync(recursive: true);
+
+    for (File file in pathFrom.listSync(recursive: true).whereType<File>()) {
+      final relativePath = p.relative(file.path, from: pathFrom.path);
+      final relativeParts = p.split(relativePath);
+      final transformedParts =
+          data.transformName == null
+              ? relativeParts
+              : relativeParts.map(data.transformName!).toList();
+      final targetRelative =
+          data.moveAsFolder
+              ? p.joinAll(transformedParts)
+              : transformedParts.last;
+      final targetPath = p.join(pathTo.path, targetRelative);
+
+      File(targetPath).createSync(recursive: true);
+      file.copySync(targetPath);
+      file.deleteSync();
+      logMove(file.path);
     }
   }
 }
@@ -46,14 +64,69 @@ const List<MoveData> movedatas = [
   MoveData(from: ['dyn', 'arts', 'camplogo'], to: ['logo']),
   MoveData(from: ['dyn', 'arts', 'charavatars'], to: ['charavatars']),
   MoveData(from: ['dyn', 'arts', 'charportraits'], to: ['charportraits']),
-  MoveData(from: ['dyn', 'arts', 'dynchars'], to: ['dyn', 'dynchars'], moveAsFolder: true),
-  MoveData(from: ['dyn', 'arts', 'dyncharstart'], to: ['dyn', 'dyncharstart'], moveAsFolder: true),
-  MoveData(from: ['dyn', 'arts', 'dynportraits'], to: ['dyn', 'dynportraits'], moveAsFolder: true),
+  MoveData(
+    from: ['dyn', 'arts', 'dynchars'],
+    to: ['dyn', 'dynchars'],
+    moveAsFolder: true,
+  ),
+  MoveData(
+    from: ['dyn', 'arts', 'dynavatars'],
+    to: ['dyn', 'dynavatars'],
+    moveAsFolder: true,
+  ),
+  MoveData(
+    from: ['dyn', 'arts', 'dyncharstart'],
+    to: ['dyn', 'dyncharstart'],
+    moveAsFolder: true,
+  ),
+  MoveData(
+    from: ['dyn', 'arts', 'dynportraits'],
+    to: ['dyn', 'dynportraits'],
+    moveAsFolder: true,
+  ),
   MoveData(from: ['dyn', 'arts', 'enemies'], to: ['enemies']),
   MoveData(from: ['dyn', 'arts', 'items', 'icons'], to: ['items']),
-  MoveData(from: ['dyn', 'arts', 'ui', 'rogueliketopic', 'itempic'], to: ['items', 'is']),
+  MoveData(
+    from: ['dyn', 'arts', 'ui', 'rogueliketopic', 'itempic'],
+    to: ['items', 'is'],
+  ),
   MoveData(from: ['dyn', 'arts', 'skills'], to: ['skills']),
   MoveData(from: ['dyn', 'arts', 'ui'], to: ['ui'], moveAsFolder: true),
+  MoveData(
+    from: ['dyn', 'avg', 'characters'],
+    to: ['avg', 'characters'],
+    transformName: normalizeAvgName,
+  ),
+  MoveData(
+    from: ['dyn', 'avg', 'backgrounds'],
+    to: ['avg', 'backgrounds'],
+    transformName: normalizeAvgName,
+  ),
+  MoveData(
+    from: ['dyn', 'avg', 'images'],
+    to: ['avg', 'images'],
+    transformName: normalizeAvgName,
+  ),
+  MoveData(
+    from: ['dyn', 'avg', 'items'],
+    to: ['avg', 'items'],
+    transformName: normalizeAvgName,
+  ),
+  MoveData(
+    from: ['dyn', 'avg', 'effects'],
+    to: ['avg', 'effects'],
+    moveAsFolder: true,
+    transformName: normalizeAvgName,
+  ),
+  MoveData(
+    from: ['dyn', 'building', 'vault', 'characters'],
+    to: ['chibis', 'base'],
+  ),
+  MoveData(
+    from: ['dyn', 'battle', 'prefabs', 'skins', 'character'],
+    to: ['chibis', 'battle'],
+    moveAsFolder: true,
+  ),
   MoveData(from: ['Sprite'], to: ['chararts']),
 ];
 
