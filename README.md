@@ -88,7 +88,41 @@ dart run sagapi_assets \
   --force-prefix=arts/dynavatars/
 ```
 
-The GitHub Action also runs on pushes to `master` and every 12 hours.
+For a large one-time import, split the work by prefix. The full chibi import
+can skip the expensive character-art sprite pass with `--chibi-only`:
+
+```sh
+# 1. AVG story art
+dart run sagapi_assets \
+  --only-prefix=avg/ \
+  --force-prefix=avg/
+
+# 2. Chibi spines only (chararts + skinpack), plus dynamic art
+dart run sagapi_assets \
+  --only-prefix=chararts/ \
+  --only-prefix=skinpack/ \
+  --only-prefix=arts/dynchars/ \
+  --only-prefix=arts/dynavatars/ \
+  --force-prefix=chararts/ \
+  --force-prefix=skinpack/ \
+  --force-prefix=arts/dynchars/ \
+  --force-prefix=arts/dynavatars/ \
+  --chibi-only
+```
+
+`--only-prefix` limits a run to the selected bundles. `--chibi-only` skips the
+character-art `sprite` pass and only exports the chibi Spine data from
+`chararts`/`skinpack`.
+
+The GitHub Action runs on pushes to `master` and every 12 hours. A manual
+`workflow_dispatch` accepts an `args` input with the same flags; leaving it
+empty keeps the previous `--force` behavior. Split large initial imports into
+several manual runs to stay below the job timeout:
+
+```sh
+gh workflow run workflow.yml --ref master \
+  -f args="--only-prefix=avg/ --force-prefix=avg/"
+```
 
 ## TO-DO
 

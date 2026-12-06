@@ -39,9 +39,25 @@ void main(List<String> arguments) async {
           )
           .where((prefix) => prefix.isNotEmpty)
           .toList();
+  final onlyPrefixes =
+      arguments
+          .where((argument) => argument.startsWith('--only-prefix='))
+          .expand(
+            (argument) =>
+                argument.substring('--only-prefix='.length).split(','),
+          )
+          .where((prefix) => prefix.isNotEmpty)
+          .toList();
+  final bool chibiOnly = arguments.contains('--chibi-only');
 
   if (forcePrefixes.isNotEmpty) {
     print('forcing prefixes: ${forcePrefixes.join(', ')}');
+  }
+  if (onlyPrefixes.isNotEmpty) {
+    print('only prefixes: ${onlyPrefixes.join(', ')}');
+  }
+  if (chibiOnly) {
+    print('chibi-only extraction enabled');
   }
 
   // checkout assets branch. The assets branch is generated, so force the
@@ -95,6 +111,10 @@ void main(List<String> arguments) async {
       continue;
     }
 
+    if (onlyPrefixes.isNotEmpty && !onlyPrefixes.any(name.contains)) {
+      continue;
+    }
+
     final forced = forcePrefixes.any(name.contains);
     if (!forced && oldHotUpdateListByNames != null) {
       final old = oldHotUpdateListByNames[name];
@@ -131,7 +151,9 @@ void main(List<String> arguments) async {
         totalTasks.slices((totalTasks.length ~/ numOfIso) + 1).toList();
     List<Future<List<Task>>> isolatesTasks = List.generate(
       min(numOfIso, chunks.length),
-      (i) => Isolate.run(() => processInDifferentIsolate(i, chunks[i])),
+      (i) => Isolate.run(
+        () => processInDifferentIsolate(i, chunks[i], chibiOnly: chibiOnly),
+      ),
     );
     // this will supposedly exit when over or max space reached
     List<List<Task>> remainingTasks = await Future.wait<List<Task>>(
@@ -205,8 +227,9 @@ void main(List<String> arguments) async {
 
 Future<List<Task>> processInDifferentIsolate(
   int isoId,
-  List<Task> taskList,
-) async {
+  List<Task> taskList, {
+  bool chibiOnly = false,
+}) async {
   var queue = QueueList.from(taskList);
   int count = 0;
   final int length = taskList.length;
@@ -231,6 +254,7 @@ Future<List<Task>> processInDifferentIsolate(
     await extractAssetsAndDeleteBundle(
       bundlesPath: thisIsoBundleFolder.path,
       isoId: isoId,
+      chibiOnly: chibiOnly,
     );
 
     count += 1;

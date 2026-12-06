@@ -51,9 +51,20 @@ void _moveAndDelete(MoveData data) {
               : transformedParts.last;
       final targetPath = p.join(pathTo.path, targetRelative);
 
-      File(targetPath).createSync(recursive: true);
-      file.copySync(targetPath);
-      file.deleteSync();
+      File(targetPath).parent.createSync(recursive: true);
+      final targetFile = File(targetPath);
+      if (targetFile.existsSync()) {
+        targetFile.deleteSync();
+      }
+
+      try {
+        // Moving within the same repository volume is much faster than
+        // copying every extracted PNG and deleting the original.
+        file.renameSync(targetPath);
+      } on FileSystemException {
+        file.copySync(targetPath);
+        file.deleteSync();
+      }
       logMove(file.path);
     }
   }

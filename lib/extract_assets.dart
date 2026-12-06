@@ -59,6 +59,7 @@ Future<void> extractAssetsAndDeleteBundle({
   String? ouputPath,
   required String bundlesPath,
   int? isoId,
+  bool chibiOnly = false,
 }) async {
   final outputDir = ouputPath ?? p.join(Directory.current.path, tmpDir);
 
@@ -106,8 +107,11 @@ Future<void> extractAssetsAndDeleteBundle({
       // portraits live in spritepack/char_portrait_*.ab since ~2025-10-21
       addTask(filepath, types: ['sprite']);
     } else if (filepath.contains('chararts') || filepath.contains('skinpack')) {
-      // Character art sprites keep the current flat `Sprite` output.
-      addTask(filepath, types: ['sprite'], groupMode: 'type');
+      // Character art sprites keep the current flat `Sprite` output. When
+      // only the chibis are being imported, skip this expensive pass.
+      if (!chibiOnly) {
+        addTask(filepath, types: ['sprite'], groupMode: 'type');
+      }
       // Chibi Spine skeletons/atlases and their textures live in the same
       // bundle under the battle and building containers. Extract them in a
       // second pass so the existing character art output is unchanged.
