@@ -8,7 +8,9 @@ class Downloader {
     return input
         .replaceAll(RegExp(r'/'), '_')
         .replaceAll(RegExp(r'#'), '__')
-        .replaceAll(RegExp(r'\..*'), '.dat');
+        // Replace only the final extension. Bundle names can contain a content
+        // hash before `.ab` (for example `char_220_grani.1f3cc6.ab`).
+        .replaceAll(RegExp(r'\.[^./]*$'), '.dat');
   }
 
   static Future<void> downloadSingleBundle({
@@ -23,6 +25,13 @@ class Downloader {
         (isolateClient != null)
             ? await isolateClient.get(Uri.parse("$assetsUrl/$formattedPath"))
             : await http.get(Uri.parse("$assetsUrl/$formattedPath"));
+
+    if (response.statusCode != 200) {
+      throw HttpException(
+        'Failed to download $path: HTTP ${response.statusCode}',
+        uri: Uri.parse("$assetsUrl/$formattedPath"),
+      );
+    }
 
     if (path.endsWith('.ab')) {
       // here i could do some stuff to avoid errors

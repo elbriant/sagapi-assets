@@ -17,6 +17,17 @@ const List<List<String>> spriteBundlePaths = [
   ['spritepack', 'ui_uniequip_color_shining'],
   ['spritepack', 'ui_item_icons'],
   ['spritepack', 'ui_roguelike_topic_item'],
+  // AVG story art. `bg` and `imgs` are the legacy grouped bundles for
+  // backgrounds and CGs; `backgrounds` and `images` are the newer per-asset
+  // bundles. Both feed the same public folders.
+  ['avg', 'characters'],
+  ['avg', 'backgrounds'],
+  ['avg', 'bg'],
+  ['avg', 'images'],
+  ['avg', 'imgs'],
+  ['avg', 'items'],
+  ['avg', 'effects'],
+  ['arts', 'dynavatars'],
 ];
 
 const String tmpDir = 'tmp';

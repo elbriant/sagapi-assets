@@ -1,14 +1,20 @@
 name: Download or update assets
 
 on:
-  workflow_dispatch: null
+  workflow_dispatch:
+    inputs:
+      args:
+        description: "Extra arguments for sagapi_assets (for example --only-prefix=avg/ --force-prefix=avg/)"
+        required: false
+        default: ""
   schedule:
     - cron: "* 0,12 * * *"
   push:
     branches: [master]
 
 concurrency:
-  group: "${{ github.ref }}"
+  group: "assets-pipeline"
+  cancel-in-progress: false
 
 jobs:
   update:
@@ -20,7 +26,7 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
         with:
-          ref: "master"
+          ref: "${{ github.ref_name }}"
       - name: Free Disk Space (Ubuntu)
         uses: jlumbroso/free-disk-space@main
         with:
@@ -42,7 +48,9 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git config http.postBuffer 2147483648
-          if [[ $GITHUB_EVENT_NAME == 'workflow_dispatch' ]]; then echo "FORCE=--force" >> $GITHUB_ENV; fi
+          if [[ $GITHUB_EVENT_NAME == 'workflow_dispatch' && -z "${{ inputs.args }}" ]]; then echo "FORCE=--force" >> $GITHUB_ENV; fi
           dart pub get
       - name: Update assets
-        run: dart run sagapi_assets ${{ env.FORCE }}
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: dart run sagapi_assets ${{ env.FORCE }} ${{ inputs.args }}

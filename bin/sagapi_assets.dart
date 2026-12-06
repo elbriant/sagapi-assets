@@ -30,55 +30,103 @@ ProcessResult runGit(List<String> args, {bool check = false}) {
 void main(List<String> arguments) async {
   final savedir = p.join(Directory.current.path, bundlesDir);
   final bool forceUpdate = arguments.contains('--force');
+  final forcePrefixes =
+      arguments
+          .where((argument) => argument.startsWith('--force-prefix='))
+          .expand(
+            (argument) =>
+                argument.substring('--force-prefix='.length).split(','),
+          )
+          .where((prefix) => prefix.isNotEmpty)
+          .toList();
+  final onlyPrefixes =
+      arguments
+          .where((argument) => argument.startsWith('--only-prefix='))
+          .expand(
+            (argument) =>
+                argument.substring('--only-prefix='.length).split(','),
+          )
+          .where((prefix) => prefix.isNotEmpty)
+          .toList();
+  final bool chibiOnly = arguments.contains('--chibi-only');
 
-  // checkout assets branch
-  runGit(["fetch", "--depth=1", "origin", "$branchName:$branchName"]);
+  if (forcePrefixes.isNotEmpty) {
+    print('forcing prefixes: ${forcePrefixes.join(', ')}');
+  }
+  if (onlyPrefixes.isNotEmpty) {
+    print('only prefixes: ${onlyPrefixes.join(', ')}');
+  }
+  if (chibiOnly) {
+    print('chibi-only extraction enabled');
+  }
+
+  final originalBranch =
+      runGit(['rev-parse', '--abbrev-ref', 'HEAD']).stdout.trim();
+
+  // checkout assets branch. The assets branch is generated, so force the
+  // local ref to match the remote even when an older local branch exists.
+  runGit([
+    "fetch",
+    "--depth=1",
+    "origin",
+    "+$branchName:$branchName",
+  ], check: true);
   runGit(["checkout", branchName], check: true);
 
   final config = jsonDecode(
     jsonDecode((await http.get(Uri.parse(cnNetworkConfigUrl))).body)['content'],
   );
   final networkUrls = config['configs'][config['funcVer']]['network'] as Map;
-  final versionUrl = (networkUrls['hv'] as String).replaceAll(RegExp(r'\{0\}'), 'Android');
-  final resVersion = jsonDecode((await http.get(Uri.parse(versionUrl))).body)['resVersion'];
+  final versionUrl = (networkUrls['hv'] as String).replaceAll(
+    RegExp(r'\{0\}'),
+    'Android',
+  );
+  final resVersion =
+      jsonDecode((await http.get(Uri.parse(versionUrl))).body)['resVersion'];
   final assetsUrl = "${networkUrls['hu']}/Android/assets/$resVersion";
 
-  final newDataList = await http.get(Uri.parse("$assetsUrl/hot_update_list.json"));
+  final newDataList = await http.get(
+    Uri.parse("$assetsUrl/hot_update_list.json"),
+  );
   final newHotUpdateList = jsonDecode(newDataList.body);
+
+  Map<String, dynamic>? oldHotUpdateListByNames;
+  if (File(p.join(savedir, 'hot_update_list.json')).existsSync() &&
+      !forceUpdate) {
+    final oldHotUpdateListRaw =
+        await File(p.join(savedir, 'hot_update_list.json')).readAsString();
+    final oldHotUpdateList = jsonDecode(oldHotUpdateListRaw);
+
+    oldHotUpdateListByNames = {};
+    for (Map obj in (oldHotUpdateList['abInfos'] as List)) {
+      oldHotUpdateListByNames[obj['name'] as String] = obj;
+    }
+  }
 
   List<Task> totalTasks = [];
 
-  if (File(p.join(savedir, 'hot_update_list.json')).existsSync() && !forceUpdate) {
-    final oldHotUpdateListRaw = await File(p.join(savedir, 'hot_update_list.json')).readAsString();
-    final oldHotUpdateList = jsonDecode(oldHotUpdateListRaw);
+  for (Map obj in (newHotUpdateList['abInfos'] as List)) {
+    final name = obj['name'] as String;
 
-    final oldHotUpdateListByNames = {};
-    for (Map obj in (oldHotUpdateList['abInfos'] as List)) {
-      oldHotUpdateListByNames[obj['name']] = obj;
+    // all except audio and filter by desired bundles
+    if (name.contains('audio') ||
+        !spriteBundlePaths.any((path) => name.contains(path.join('/')))) {
+      continue;
     }
 
-    for (Map obj in (newHotUpdateList['abInfos'] as List)) {
-      // all except audio and filter by desired bundles
-      if ((obj['name'] as String).contains('audio') ||
-          !spriteBundlePaths.any((p) => (obj['name'] as String).contains(p.join('/')))) {
+    if (onlyPrefixes.isNotEmpty && !onlyPrefixes.any(name.contains)) {
+      continue;
+    }
+
+    final forced = forcePrefixes.any(name.contains);
+    if (!forced && oldHotUpdateListByNames != null) {
+      final old = oldHotUpdateListByNames[name];
+      if (old != null && old['hash'] == obj['hash']) {
         continue;
       }
-
-      if (!oldHotUpdateListByNames.containsKey(obj['name']) ||
-          oldHotUpdateListByNames[obj['name']]['hash'] != obj['hash']) {
-        totalTasks.add(Task(name: obj['name'], assetsUrl: assetsUrl));
-      }
     }
-  } else {
-    for (Map obj in (newHotUpdateList['abInfos'] as List)) {
-      // all except audio and filter by desired bundles
-      if ((obj['name'] as String).contains('audio') ||
-          !spriteBundlePaths.any((p) => (obj['name'] as String).contains(p.join('/')))) {
-        continue;
-      }
 
-      totalTasks.add(Task(name: obj['name'], assetsUrl: assetsUrl));
-    }
+    totalTasks.add(Task(name: name, assetsUrl: assetsUrl));
   }
 
   if (totalTasks.isEmpty) {
@@ -102,13 +150,18 @@ void main(List<String> arguments) async {
     await tmpFolder.create();
     await bundleFolder.create();
 
-    List<List<Task>> chunks = totalTasks.slices((totalTasks.length ~/ numOfIso) + 1).toList();
+    List<List<Task>> chunks =
+        totalTasks.slices((totalTasks.length ~/ numOfIso) + 1).toList();
     List<Future<List<Task>>> isolatesTasks = List.generate(
       min(numOfIso, chunks.length),
-      (i) => Isolate.run(() => processInDifferentIsolate(i, chunks[i])),
+      (i) => Isolate.run(
+        () => processInDifferentIsolate(i, chunks[i], chibiOnly: chibiOnly),
+      ),
     );
     // this will supposedly exit when over or max space reached
-    List<List<Task>> remainingTasks = await Future.wait<List<Task>>(isolatesTasks);
+    List<List<Task>> remainingTasks = await Future.wait<List<Task>>(
+      isolatesTasks,
+    );
 
     totalTasks = [];
     for (List<Task> l in remainingTasks) {
@@ -129,7 +182,12 @@ void main(List<String> arguments) async {
     await stdout.flush();
     Process.runSync('git', ['add', assetsDir]);
     // not sure what this does
-    var result = Process.runSync('git', ['diff', '--cached', '--name-only', 'assets']);
+    var result = Process.runSync('git', [
+      'diff',
+      '--cached',
+      '--name-only',
+      'assets',
+    ]);
     print(result.stdout);
     // if ((result.stdout as String).trim().isEmpty) {
     //   continue;
@@ -146,24 +204,43 @@ void main(List<String> arguments) async {
     print('cleaning up git');
     var sha = runGit(['rev-parse', 'HEAD'], check: true).stdout.trim();
     runGit(['checkout', '--detach', sha], check: true);
-    runGit(['fetch', '--depth=1', 'origin', '$branchName:$branchName']);
+    runGit([
+      'fetch',
+      '--depth=1',
+      'origin',
+      '+$branchName:$branchName',
+    ], check: true);
     runGit(['checkout', branchName], check: true);
     runGit(['reflog', 'expire', '--expire=now', '--all']);
     runGit(['gc', '--prune=now']);
   }
 
   await bundleFolder.create();
-  await File(p.join(bundleFolder.path, 'hot_update_list.json')).writeAsBytes(newDataList.bodyBytes);
+  await File(
+    p.join(bundleFolder.path, 'hot_update_list.json'),
+  ).writeAsBytes(newDataList.bodyBytes);
 
   // push final commit
   runGit(['add', bundlesDir]);
   runGit(['commit', '-m', 'update $resVersion final hot_update_list']);
   runGit(['push', 'origin', branchName], check: true);
-  runGit(['checkout', 'master'], check: true);
+
+  // CI checks out a single ref (often detached) and may not have a local
+  // `master` branch. Return to the branch we started from when possible.
+  if (originalBranch != 'HEAD' && originalBranch.isNotEmpty) {
+    final result = runGit(['checkout', originalBranch]);
+    if (result.exitCode != 0) {
+      stderr.writeln('Could not return to $originalBranch: ${result.stderr}');
+    }
+  }
   print("updated ${newHotUpdateList['versionId']}");
 }
 
-Future<List<Task>> processInDifferentIsolate(int isoId, List<Task> taskList) async {
+Future<List<Task>> processInDifferentIsolate(
+  int isoId,
+  List<Task> taskList, {
+  bool chibiOnly = false,
+}) async {
   var queue = QueueList.from(taskList);
   int count = 0;
   final int length = taskList.length;
@@ -185,7 +262,11 @@ Future<List<Task>> processInDifferentIsolate(int isoId, List<Task> taskList) asy
       isolateClient: thisIsoClient,
     );
 
-    await extractAssetsAndDeleteBundle(bundlesPath: thisIsoBundleFolder.path, isoId: isoId);
+    await extractAssetsAndDeleteBundle(
+      bundlesPath: thisIsoBundleFolder.path,
+      isoId: isoId,
+      chibiOnly: chibiOnly,
+    );
 
     count += 1;
     print("[I$isoId] $count/$length");
@@ -194,9 +275,10 @@ Future<List<Task>> processInDifferentIsolate(int isoId, List<Task> taskList) asy
     // working on the background
     // so im gonna increase the 'spare' space to cover that (hopefully)
     int folderSize = 0;
-    Directory(
-      p.join(Directory.current.path, tmpDir),
-    ).listSync(recursive: true).whereType<File>().forEach((e) => folderSize += e.lengthSync());
+    Directory(p.join(Directory.current.path, tmpDir))
+        .listSync(recursive: true)
+        .whereType<File>()
+        .forEach((e) => folderSize += e.lengthSync());
 
     if (folderSize > 1800 * 1024 * 1024) {
       break;
