@@ -85,7 +85,7 @@ dart run sagapi_assets \
   --force-prefix=chararts/ \
   --force-prefix=skinpack/ \
   --force-prefix=arts/dynchars/ \
-  --force-prefix=arts/dynavatars/
+  --force-prefix=arts/dynavatars
 ```
 
 For a large one-time import, split the work by prefix. The full chibi import
@@ -102,11 +102,11 @@ dart run sagapi_assets \
   --only-prefix=chararts/ \
   --only-prefix=skinpack/ \
   --only-prefix=arts/dynchars/ \
-  --only-prefix=arts/dynavatars/ \
+  --only-prefix=arts/dynavatars \
   --force-prefix=chararts/ \
   --force-prefix=skinpack/ \
   --force-prefix=arts/dynchars/ \
-  --force-prefix=arts/dynavatars/ \
+  --force-prefix=arts/dynavatars \
   --chibi-only
 ```
 
