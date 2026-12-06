@@ -116,8 +116,9 @@ character-art `sprite` pass and only exports the chibi Spine data from
 
 The GitHub Action runs on pushes to `master` and every 12 hours. A manual
 `workflow_dispatch` accepts an `args` input with the same flags; leaving it
-empty keeps the previous `--force` behavior. Split large initial imports into
-several manual runs to stay below the job timeout:
+empty runs incrementally. Add `--force` explicitly if you really want a full
+download. Split large initial imports into several manual runs to stay below
+the job timeout:
 
 ```sh
 gh workflow run workflow.yml --ref master \
