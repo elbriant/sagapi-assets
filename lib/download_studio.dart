@@ -15,10 +15,22 @@ Future<void> downloadAKstudio({bool forceUpdate = false}) async {
 
     dynamic data;
     try {
+      final token = Platform.environment['GITHUB_TOKEN'];
       final response = await http.get(
         Uri.parse(r'https://api.github.com/repos/aelurum/AssetStudio/releases'),
+        headers: {
+          'Accept': 'application/vnd.github+json',
+          if (token != null && token.isNotEmpty)
+            'Authorization': 'Bearer $token',
+        },
       );
-      data = (jsonDecode(response.body) as List).firstWhere(
+      final decoded = jsonDecode(response.body);
+      if (decoded is! List) {
+        throw HttpException(
+          'Unexpected GitHub API response (${response.statusCode}): ${response.body}',
+        );
+      }
+      data = decoded.firstWhere(
         (e) => (e['tag_name'] as String).startsWith('ak'),
       );
     } on Exception catch (e) {
@@ -29,8 +41,12 @@ Future<void> downloadAKstudio({bool forceUpdate = false}) async {
     final url =
         (data['assets'] as List).firstWhere(
           (element) =>
-              (element['name'] as String).contains(RegExp(r'net6', caseSensitive: false)) &&
-              (element['name'] as String).contains(RegExp(r'portable', caseSensitive: false)),
+              (element['name'] as String).contains(
+                RegExp(r'net6', caseSensitive: false),
+              ) &&
+              (element['name'] as String).contains(
+                RegExp(r'portable', caseSensitive: false),
+              ),
         )['browser_download_url'];
 
     final responseDownload = await http.get(Uri.parse(url));

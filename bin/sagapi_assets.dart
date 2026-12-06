@@ -60,6 +60,9 @@ void main(List<String> arguments) async {
     print('chibi-only extraction enabled');
   }
 
+  final originalBranch =
+      runGit(['rev-parse', '--abbrev-ref', 'HEAD']).stdout.trim();
+
   // checkout assets branch. The assets branch is generated, so force the
   // local ref to match the remote even when an older local branch exists.
   runGit([
@@ -221,7 +224,15 @@ void main(List<String> arguments) async {
   runGit(['add', bundlesDir]);
   runGit(['commit', '-m', 'update $resVersion final hot_update_list']);
   runGit(['push', 'origin', branchName], check: true);
-  runGit(['checkout', 'master'], check: true);
+
+  // CI checks out a single ref (often detached) and may not have a local
+  // `master` branch. Return to the branch we started from when possible.
+  if (originalBranch != 'HEAD' && originalBranch.isNotEmpty) {
+    final result = runGit(['checkout', originalBranch]);
+    if (result.exitCode != 0) {
+      stderr.writeln('Could not return to $originalBranch: ${result.stderr}');
+    }
+  }
   print("updated ${newHotUpdateList['versionId']}");
 }
 

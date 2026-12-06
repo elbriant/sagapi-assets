@@ -13,7 +13,8 @@ on:
     branches: [master]
 
 concurrency:
-  group: "${{ github.ref }}"
+  group: "assets-pipeline"
+  cancel-in-progress: false
 
 jobs:
   update:
@@ -50,4 +51,6 @@ jobs:
           if [[ $GITHUB_EVENT_NAME == 'workflow_dispatch' && -z "${{ inputs.args }}" ]]; then echo "FORCE=--force" >> $GITHUB_ENV; fi
           dart pub get
       - name: Update assets
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: dart run sagapi_assets ${{ env.FORCE }} ${{ inputs.args }}
