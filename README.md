@@ -75,6 +75,10 @@ dart run sagapi_assets
 Use `--force` to ignore the saved `hot_update_list.json` and redownload every
 selected bundle.
 
+Use `--dry-run` to download and extract normally but skip the assets commit and
+push. It prints how many files would be added, modified or deleted. The manual
+GitHub Action exposes the same mode with the `dry_run` input.
+
 When new extraction rules are added for bundles that were already processed
 before, use `--force-prefix` so those bundles are downloaded again even when
 their hash did not change:

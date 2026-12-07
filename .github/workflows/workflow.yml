@@ -7,6 +7,11 @@ on:
         description: "Extra arguments for sagapi_assets (for example --only-prefix=avg/ --force-prefix=avg/)"
         required: false
         default: ""
+      dry_run:
+        description: "Download and extract, report the result, but do not commit or push"
+        type: boolean
+        required: false
+        default: false
   schedule:
     - cron: "0 0,12 * * *"
   push:
@@ -52,4 +57,9 @@ jobs:
       - name: Update assets
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: dart run sagapi_assets ${{ inputs.args }}
+        run: |
+          args="${{ inputs.args }}"
+          if [ "${{ inputs.dry_run }}" = "true" ]; then
+            args="$args --dry-run"
+          fi
+          dart run sagapi_assets $args

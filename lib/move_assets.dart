@@ -29,6 +29,16 @@ void logMove(String path) {
 /// `_`; `$` and every other character are preserved.
 String normalizeAvgName(String name) => name.replaceAll('#', '_');
 
+/// Official textures sometimes differ in case from the `iconId` in
+/// `item_table.json`. GitHub raw URLs are case-sensitive, so publish the
+/// casing the client requests.
+const Map<String, String> itemIconNameOverrides = {
+  'act42d0_token_evaluation.png': 'act42d0_token_Evaluation.png',
+};
+
+String normalizeItemIconName(String name) =>
+    itemIconNameOverrides[name] ?? name;
+
 void _moveAndDelete(MoveData data) {
   Directory pathFrom = Directory(
     p.joinAll([Directory.current.path, tmpDir, ...data.from]),
@@ -96,10 +106,15 @@ const List<MoveData> movedatas = [
     moveAsFolder: true,
   ),
   MoveData(from: ['dyn', 'arts', 'enemies'], to: ['enemies']),
-  MoveData(from: ['dyn', 'arts', 'items', 'icons'], to: ['items']),
+  MoveData(
+    from: ['dyn', 'arts', 'items', 'icons'],
+    to: ['items'],
+    transformName: normalizeItemIconName,
+  ),
   MoveData(
     from: ['dyn', 'activity', 'commonassets', '[uc]items'],
     to: ['items'],
+    transformName: normalizeItemIconName,
   ),
   MoveData(
     from: ['dyn', 'arts', 'ui', 'rogueliketopic', 'itempic'],

@@ -49,7 +49,11 @@ void main(List<String> arguments) async {
           .where((prefix) => prefix.isNotEmpty)
           .toList();
   final bool chibiOnly = arguments.contains('--chibi-only');
+  final bool dryRun = arguments.contains('--dry-run');
 
+  if (dryRun) {
+    print('dry-run enabled: no commit or push will be performed');
+  }
   if (forcePrefixes.isNotEmpty) {
     print('forcing prefixes: ${forcePrefixes.join(', ')}');
   }
@@ -177,6 +181,11 @@ void main(List<String> arguments) async {
     await tmpFolder.delete(recursive: true);
     await bundleFolder.delete(recursive: true);
 
+    if (dryRun) {
+      print('[dry-run] chunk processed; changes kept in the working tree');
+      continue;
+    }
+
     // push current assets to repo
     print('pushing to git');
     await stdout.flush();
@@ -213,6 +222,43 @@ void main(List<String> arguments) async {
     runGit(['checkout', branchName], check: true);
     runGit(['reflog', 'expire', '--expire=now', '--all']);
     runGit(['gc', '--prune=now']);
+  }
+
+  if (dryRun) {
+    final status =
+        runGit([
+              'status',
+              '--porcelain',
+              '--untracked-files=all',
+              '--',
+              assetsDir,
+            ]).stdout
+            as String;
+    var added = 0;
+    var modified = 0;
+    var deleted = 0;
+    for (final line in status.split('\n')) {
+      if (line.trim().isEmpty) {
+        continue;
+      }
+      final code = line.length >= 2 ? line.substring(0, 2) : '';
+      if (code == '??') {
+        added++;
+      } else if (code.contains('D')) {
+        deleted++;
+      } else {
+        modified++;
+      }
+    }
+    print(
+      '[dry-run] assets changes: $added added, $modified modified, '
+      '$deleted deleted',
+    );
+    print(
+      '[dry-run] completed ${newHotUpdateList['versionId']}: '
+      'no commit or push performed',
+    );
+    return;
   }
 
   await bundleFolder.create();

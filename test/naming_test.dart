@@ -26,6 +26,16 @@ void main() {
     });
   });
 
+  group('normalizeItemIconName', () {
+    test('publishes the casing used by item_table iconId', () {
+      expect(
+        normalizeItemIconName('act42d0_token_evaluation.png'),
+        'act42d0_token_Evaluation.png',
+      );
+      expect(normalizeItemIconName('MTL_SL_YHT.png'), 'MTL_SL_YHT.png');
+    });
+  });
+
   group('normalizeAvgName', () {
     test('turns # into _', () {
       expect(normalizeAvgName('char_220_grani#5.png'), 'char_220_grani_5.png');
