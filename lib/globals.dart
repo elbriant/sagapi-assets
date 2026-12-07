@@ -15,7 +15,15 @@ const List<List<String>> spriteBundlePaths = [
   ['spritepack', 'ui_equip'],
   ['spritepack', 'ui_sub_profession_icon'],
   ['spritepack', 'ui_uniequip_color_shining'],
+  // Item icons live in numbered `arts/ui_item_icons_*` bundles since the
+  // 2025 bundle reshuffle. Keep the legacy `spritepack` path for older
+  // hot-update lists.
   ['spritepack', 'ui_item_icons'],
+  ['arts', 'ui_item_icons'],
+  // Event currencies/tokens (act*_token_*, milestone points, relics...) are
+  // not in the item-icon bundles; their icons live in the common activity
+  // bundle under the `[uc]items` container.
+  ['activity', 'commonassets'],
   ['spritepack', 'ui_roguelike_topic_item'],
   // AVG story art. `bg` and `imgs` are the legacy grouped bundles for
   // backgrounds and CGs; `backgrounds` and `images` are the newer per-asset

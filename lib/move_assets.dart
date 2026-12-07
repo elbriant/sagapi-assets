@@ -98,6 +98,10 @@ const List<MoveData> movedatas = [
   MoveData(from: ['dyn', 'arts', 'enemies'], to: ['enemies']),
   MoveData(from: ['dyn', 'arts', 'items', 'icons'], to: ['items']),
   MoveData(
+    from: ['dyn', 'activity', 'commonassets', '[uc]items'],
+    to: ['items'],
+  ),
+  MoveData(
     from: ['dyn', 'arts', 'ui', 'rogueliketopic', 'itempic'],
     to: ['items', 'is'],
   ),
